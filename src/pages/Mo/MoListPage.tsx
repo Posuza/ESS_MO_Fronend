@@ -228,7 +228,7 @@ function MoListPageContent({
     selectedDepartment !== lastSearchedDepartment ||
     selectedDate !== lastSearchedDate;
 
-  const canSeeDeptGroup = canSeeDepartmentGroup(currentEmployee?.position_id);
+  const canSeeDeptGroup = canSeeDepartmentGroup(currentEmployee);
   const datePickerWrapRef = useRef<HTMLDivElement>(null);
   const [activeDatePicker, setActiveDatePicker] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState(() => {

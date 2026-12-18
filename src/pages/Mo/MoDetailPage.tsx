@@ -215,7 +215,7 @@ export default function MoDetailPage(props: Props) {
       workflow_status: workflowReport.workflow_status,
     },
     {
-      position_id: currentEmployee?.position_id,
+        rbac_group_key: currentEmployee?.rbac_group_key,
     },
   );
 
@@ -232,7 +232,7 @@ export default function MoDetailPage(props: Props) {
     (props.item?.created_at ? String(props.item.created_at).slice(0, 10) : "");
   const isReportDateToday = today === reportDate || today === transactionDate;
   const canShowApprovalActions =
-    !isReadOnly(currentEmployee?.position_id) &&
+    !isReadOnly(currentEmployee) &&
     !isEditing &&
     !showPageLoading &&
     isReportDateToday &&
@@ -244,7 +244,7 @@ export default function MoDetailPage(props: Props) {
   //   - Director-level users can edit/delete directly
   //   - Manager-level users must be the original creator and workflow owner
   const canEditData =
-    !isReadOnly(currentEmployee?.position_id) &&
+    !isReadOnly(currentEmployee) &&
     !!currentEmployee &&
     isReportDateToday &&
     canEditReportContent(currentEmployee, workflowReport);
@@ -307,7 +307,7 @@ export default function MoDetailPage(props: Props) {
 
   async function handleStartEdit() {
     if (!props.item?.id) return;
-    const rank = getWorkflowRank(currentEmployee?.position_id);
+    const rank = getWorkflowRank(currentEmployee?.rbac_group_key);
     if (!rank) return;
     try {
       const freshWorkflow = await sectorReportService.getWorkflowStatus(

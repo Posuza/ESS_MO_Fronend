@@ -6,6 +6,8 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 
 import Header from "@/layout/Header";
+import { useStore } from "@/store/store";
+import { canOpenMo } from "@/utils/mo/positionAccess";
 import styles from "./Home.module.css";
 
 type Props = {
@@ -26,6 +28,8 @@ export default function Home({
   onGoUniform,
   onGoOther,
 }: Props) {
+  const employee = useStore((state) => state.authEmployee);
+  const showMo = canOpenMo(employee);
   return (
     <main className="guts-bg">
       <div className={styles.home}>
@@ -50,14 +54,14 @@ export default function Home({
             </button>
             */}
 
-            <button type="button" className={styles.menuBtn} onClick={onGoMo}>
+            {showMo && <button type="button" className={styles.menuBtn} onClick={onGoMo}>
               <div className={styles.menuBox}>
                 <div className={styles.iconWrap} aria-hidden="true">
                   <FontAwesomeIcon className={styles.fa} icon={faUsers} />
                 </div>
                 <div className={styles.text}>รายงานประจำวันฝ่ายปฏิบัติการ</div>
               </div>
-            </button>
+            </button>}
 
             {/*
             <button

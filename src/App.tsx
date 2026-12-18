@@ -15,6 +15,7 @@ import {
   logoutFromEss,
 } from "./services/ess-auth";
 import type { AuthEmployee } from "./store/Slice/auth";
+import { canOpenMo } from "./utils/mo/positionAccess";
 import LogoutPopUp, {
   type LogoutStatus,
 } from "./components/auth/popup/LogoutPopUp";
@@ -56,6 +57,8 @@ function toAuthEmployee(profile: EssEmployeeProfile): AuthEmployee {
     field_name: profile.field_name,
     position_id: profile.position_id,
     position_name: profile.position_name,
+    rbac_group_key: profile.rbac_group_key,
+    mo_view_scope: profile.mo_view_scope,
     department_id: profile.department_id,
     department_name: profile.department_name,
     division_id: profile.division_id,
@@ -225,13 +228,23 @@ export default function App() {
 }
 
 function AuthenticatedApp({ authMode }: { authMode: AuthMode }) {
+  const authEmployee = useStore((state) => state.authEmployee);
+  const showMo = canOpenMo(authEmployee);
 
   // ESS is already authenticated before this application shell is mounted.
   const savedRoute = sessionStorage.getItem("app_route");
   const initialRoute: Route =
-    savedRoute === "dashboard" || savedRoute === "mo" ? savedRoute : "home";
+    savedRoute === "dashboard" || (savedRoute === "mo" && showMo)
+      ? savedRoute
+      : "home";
   const [stack, setStack] = useState<Route[]>([initialRoute]);
   const route = stack[stack.length - 1];
+
+  useEffect(() => {
+    if (route === "mo" && !showMo) {
+      setStack(["home"]);
+    }
+  }, [route, showMo]);
 
   // Persist current route to sessionStorage so refresh keeps the same page
   useEffect(() => {
@@ -352,10 +365,10 @@ function AuthenticatedApp({ authMode }: { authMode: AuthMode }) {
           <Home
             onLogout={onLogout}
             onGoLeaveOnline={() => alert("TODO: ไปหน้า ลาออนไลน์")}
-            onGoMo={() => push("mo")}
+            onGoMo={() => { if (showMo) push("mo"); }}
           />
         )}
-        {route === "mo" && <Mo onBackHome={() => reset("home")} />}
+        {route === "mo" && showMo && <Mo onBackHome={() => reset("home")} />}
         {route === "dashboard" && <Dashboard onLogout={onLogout} />}
 
         {/* Logout popup overlay */}

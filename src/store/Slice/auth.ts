@@ -17,6 +17,8 @@ export interface AuthEmployee {
   division_id?: number | null;
   division_name?: string | null;
   position_id?: number | null;
+  rbac_group_key?: string | null;
+  mo_view_scope?: string | null;
   route?: string | null;
 }
 

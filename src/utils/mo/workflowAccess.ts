@@ -1,6 +1,6 @@
 import type { AuthEmployee } from "../../store/Slice/auth";
 import type { SectorReport } from "../../services/moReporTransaction.Service";
-import { getWorkflowRankByPositionId } from "./workflowConfig";
+import { getWorkflowRankByGroupKey } from "./workflowConfig";
 import { canApprove as hasDepartmentAuthority } from "./positionAccess";
 import {
   getNextWorkflowRank,
@@ -10,10 +10,8 @@ import {
   WorkflowState,
 } from "./workflowStatus";
 
-export function getWorkflowRank(
-  positionId?: number | string | null,
-): string | null {
-  return getWorkflowRankByPositionId(positionId);
+export function getWorkflowRank(groupKey?: string | null): string | null {
+  return getWorkflowRankByGroupKey(groupKey);
 }
 
 function isLowestWorkflowRank(rankCode: string): boolean {
@@ -24,7 +22,7 @@ export function canApproveWorkflowStep(
   employee: AuthEmployee | null,
   report?: Partial<SectorReport> | null,
 ): boolean {
-  const rank = getWorkflowRank(employee?.position_id);
+  const rank = getWorkflowRank(employee?.rbac_group_key);
   if (!rank) return false;
   const { rank: workflowRank, state } = parseWorkflowStatus(
     report?.workflow_status,
@@ -41,7 +39,7 @@ export function canSendBackWorkflowStep(
   employee: AuthEmployee | null,
   report?: Partial<SectorReport> | null,
 ): boolean {
-  const rank = getWorkflowRank(employee?.position_id);
+  const rank = getWorkflowRank(employee?.rbac_group_key);
   if (!rank) return false;
   const { rank: workflowRank, state } = parseWorkflowStatus(
     report?.workflow_status,
@@ -61,9 +59,9 @@ export function canEditReportContent(
   employee: AuthEmployee | null,
   report?: Partial<SectorReport> | null,
 ): boolean {
-  const rank = getWorkflowRank(employee?.position_id);
+  const rank = getWorkflowRank(employee?.rbac_group_key);
   if (!rank) return false;
-  if (hasDepartmentAuthority(employee?.position_id)) return true;
+  if (hasDepartmentAuthority(employee)) return true;
 
   const { rank: workflowRank, state } = parseWorkflowStatus(
     report?.workflow_status,
@@ -109,7 +107,7 @@ export function isWorkflowEditingByEmployee(
   employee: AuthEmployee | null,
   report?: Partial<SectorReport> | null,
 ): boolean {
-  const rank = getWorkflowRank(employee?.position_id);
+  const rank = getWorkflowRank(employee?.rbac_group_key);
   if (!rank || !employee?.employee_code) return false;
   const { rank: workflowRank, state } = parseWorkflowStatus(
     report?.workflow_status,
@@ -125,7 +123,7 @@ export function getRestoreWorkflowStatus(
   employee: AuthEmployee | null,
   report?: Partial<SectorReport> | null,
 ): string | null {
-  const actorRank = getWorkflowRank(employee?.position_id);
+  const actorRank = getWorkflowRank(employee?.rbac_group_key);
   if (!actorRank) return null;
 
   const { rank: workflowRank, state } = parseWorkflowStatus(

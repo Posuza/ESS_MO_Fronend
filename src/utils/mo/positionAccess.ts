@@ -1,59 +1,39 @@
 import type { AuthEmployee } from "../../store/Slice/auth";
 import type { SectorReportFilters } from "../../store/Slice/moDailyTransactionSlice";
-import { getPositionRankConfig } from "./workflowConfig";
 import { getLocalTodayYYYYMMDD } from "./date";
 
 /** Access levels for report data scope. */
 export const AccessLevel = {
-  /** position 7: see reports in every department under their field */
+  /** EXECUTIVE: see reports in every department under their field */
   FIELD_ONLY: "FIELD_ONLY",
-  /** position 1,5: see all reports in their department + can approve */
+  /** REGIONAL_DIRECTOR: see all reports in their department */
   DEPARTMENT_ONLY: "DEPARTMENT_ONLY",
-  /** position 2,6: see reports in their division only, no approval */
+  /** DISTRICT_MANAGER: see reports in their division only */
   DIVISION_ONLY: "DIVISION_ONLY",
-  /** position 3,4: see only their own reports, no approval */
+  /** No supported MO group */
   OWN_ONLY: "OWN_ONLY",
 } as const;
 
 export type AccessLevel = (typeof AccessLevel)[keyof typeof AccessLevel];
 
-/** Determine access level from position_id. */
-export function getAccessLevel(positionId?: number | string | null): AccessLevel {
-  if (Number(positionId) === 7) return AccessLevel.FIELD_ONLY;
-  const rank = getPositionRankConfig(positionId);
-  if (!rank) return AccessLevel.OWN_ONLY;
-  if (rank.rankLevel === 1) return AccessLevel.DEPARTMENT_ONLY;
-  return AccessLevel.DIVISION_ONLY;
-}
-
-/** Resolve access using both position and the employee's organization scope. */
+/** Display scope supplied by the backend's current RBAC mapping. */
 export function getEmployeeAccessLevel(
   employee: AuthEmployee | null,
 ): AccessLevel {
-  if (employee?.field_id != null && employee.department_id == null) {
-    return AccessLevel.FIELD_ONLY;
-  }
-  return getAccessLevel(employee?.position_id);
+  const scope = employee?.mo_view_scope;
+  if (scope === AccessLevel.FIELD_ONLY || scope === AccessLevel.DEPARTMENT_ONLY || scope === AccessLevel.DIVISION_ONLY) return scope;
+  return AccessLevel.OWN_ONLY;
 }
 
-/** Whether this position can approve/reject reports. */
-export function canApprove(
-  positionId?: number | string | null,
-  positionIsActive?: boolean,
-): boolean {
-  // Deactivated positions cannot approve
-  if (positionIsActive === false) return false;
-  return getAccessLevel(positionId) === AccessLevel.DEPARTMENT_ONLY;
-}
-
-export function isAdminRole(roleName?: string | null): boolean {
-  return String(roleName ?? "").trim().toLowerCase() === "admin";
+/** Director approval uses the resolved RBAC group. */
+export function canApprove(employee: AuthEmployee | null): boolean {
+  return employee?.rbac_group_key === "REGIONAL_DIRECTOR";
 }
 
 export function canSeeDepartmentGroup(
-  positionId?: number | string | null,
+  employee: AuthEmployee | null,
 ): boolean {
-  const level = getAccessLevel(positionId);
+  const level = getEmployeeAccessLevel(employee);
   return (
     level === AccessLevel.FIELD_ONLY ||
     level === AccessLevel.DEPARTMENT_ONLY
@@ -66,31 +46,26 @@ export function canSeeFieldGroup(
   return getEmployeeAccessLevel(employee) === AccessLevel.FIELD_ONLY;
 }
 
+export function canOpenMo(employee: AuthEmployee | null): boolean {
+  return getEmployeeAccessLevel(employee) !== AccessLevel.OWN_ONLY;
+}
+
 export function canManageReports(employee: AuthEmployee | null): boolean {
-  return (
-    canApprove(employee?.position_id) ||
-    isAdminRole(employee?.role_name)
-  );
+  return canApprove(employee);
 }
 
 /**
- * Whether this position is read-only (can only VIEW reports, never create/edit/delete).
- *
- * Read-only positions: field-wide viewers, positions 3/4, unknown positions,
- * or deactivated positions.
+ * Whether this employee can only view MO reports.
  */
-export function isReadOnly(
-  positionId?: number | string | null,
-  positionIsActive?: boolean,
-): boolean {
-  // Deactivated positions are always read-only
-  if (positionIsActive === false) return true;
-  const level = getAccessLevel(positionId);
+export function isReadOnly(employee: AuthEmployee | null): boolean {
+  const level = getEmployeeAccessLevel(employee);
   return level === AccessLevel.FIELD_ONLY || level === AccessLevel.OWN_ONLY;
 }
 
 export function canAccessMoDashboard(employee: AuthEmployee | null): boolean {
-  return !!employee && !isReadOnly(employee.position_id);
+  if (!employee) return false;
+  const level = getEmployeeAccessLevel(employee);
+  return level === AccessLevel.DEPARTMENT_ONLY || level === AccessLevel.DIVISION_ONLY;
 }
 
 /**
@@ -145,10 +120,7 @@ export function buildReportFilters(
       };
 
     case AccessLevel.DEPARTMENT_ONLY:
-      // See all reports in the department — no extra filters
-      return employee.department_id
-        ? { ...dates, department_id: employee.department_id }
-        : dates;
+      return { ...dates, department_id: employee.department_id ?? -1 };
 
     case AccessLevel.DIVISION_ONLY:
       // See only their division's reports.

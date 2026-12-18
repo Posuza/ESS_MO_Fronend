@@ -1,5 +1,5 @@
 import {
-  getMoWorkflowRankByPositionId,
+  getMoWorkflowRankByGroupKey,
   getMoWorkflowRankLabel,
   getNextWorkflowRank,
   parseMoWorkflowStatus,
@@ -20,7 +20,7 @@ type MoWorkflowReport = {
 };
 
 type MoWorkflowViewer = {
-  position_id?: number | string | null;
+  rbac_group_key?: string | null;
 };
 
 function getNextMoWorkflowRank(rank?: string | null) {
@@ -75,7 +75,7 @@ export function getMoWorkflowDisplayStatus(
     .toUpperCase();
   const { state, rank } = parseMoWorkflowStatus(report?.workflow_status);
   const rankLabel = getMoWorkflowRankLabel(rank);
-  const viewerRank = getMoWorkflowRankByPositionId(viewer?.position_id);
+  const viewerRank = getMoWorkflowRankByGroupKey(viewer?.rbac_group_key);
 
   if (state === "WAITING") {
     return {

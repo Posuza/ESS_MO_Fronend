@@ -487,7 +487,7 @@ export default function MoUpdateForm(props: Props) {
       workflow_status: props.reportData?.workflow_status as string | null,
     },
     {
-      position_id: authEmployee?.position_id,
+      rbac_group_key: authEmployee?.rbac_group_key,
     },
   );
 

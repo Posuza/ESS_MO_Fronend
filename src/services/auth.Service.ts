@@ -34,6 +34,8 @@ export type EssEmployeeProfile = {
   field_name?: string | null;
   position_id?: number | null;
   position_name: string;
+  rbac_group_key?: string | null;
+  mo_view_scope?: string | null;
   department_id?: number | null;
   department_name?: string | null;
   division_id?: number | null;

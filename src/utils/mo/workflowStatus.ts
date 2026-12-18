@@ -1,5 +1,5 @@
 import {
-  getWorkflowRankByPositionId,
+  getWorkflowRankByGroupKey,
   getWorkflowRankLabel as getConfiguredWorkflowRankLabel,
   WORKFLOW_RANKS,
 } from "./workflowConfig";
@@ -105,9 +105,9 @@ export function getMoWorkflowRankLabel(rank?: string | null): string {
   return getConfiguredWorkflowRankLabel(rank);
 }
 
-export function getMoWorkflowRankByPositionId(
-  positionId?: number | string | null,
+export function getMoWorkflowRankByGroupKey(
+  groupKey?: string | null,
 ): string {
-  return getWorkflowRankByPositionId(positionId) ?? "";
+  return getWorkflowRankByGroupKey(groupKey) ?? "";
 }
 

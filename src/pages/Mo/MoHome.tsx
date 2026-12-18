@@ -278,7 +278,7 @@ export default function MoHome(props: Props) {
 
   useEffect(() => {
     // Read-only users (position 3,4 or deactivated) don't need division counts
-    if (!isReadOnly(currentEmployee?.position_id)) {
+    if (!isReadOnly(currentEmployee)) {
       fetchDivisionCounts();
     }
   }, [currentEmployee?.department_id, fetchAvailableReportDivisions]);
@@ -611,7 +611,7 @@ export default function MoHome(props: Props) {
               type="button"
               className={styles["mo-home-addnew"]}
               disabled={
-                isReadOnly(currentEmployee?.position_id) ||
+                isReadOnly(currentEmployee) ||
                 noAvailableDivisions
               }
               onClick={() => {

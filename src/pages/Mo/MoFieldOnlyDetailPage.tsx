@@ -116,7 +116,7 @@ export default function MoFieldOnlyDetailPage({
 
   const workflowDisplayStatus = activeReport
     ? getMoWorkflowDisplayStatus(activeReport, {
-        position_id: currentEmployee?.position_id,
+        rbac_group_key: currentEmployee?.rbac_group_key,
       })
     : null;
 
