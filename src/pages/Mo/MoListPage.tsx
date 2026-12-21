@@ -17,6 +17,7 @@ import {
 } from "../../utils/mo/positionAccess";
 import { FaHourglassHalf } from "react-icons/fa";
 import { MoLoadingPopup, InfoModel } from "../../components/mo/popup";
+import { MIN_MO_LOADING_MS } from "../../utils/mo/loading";
 import NoDataMessage from "../../components/NoDataMessage";
 import { useMoContext } from "../../context/MoContext";
 
@@ -235,11 +236,11 @@ function MoListPageContent({
     return parseYYYYMMDD(getTodayYYYYMMDD()) ?? new Date();
   });
 
-  // Loading popup — shows on mount and during search (min 1.5s)
+  // Loading popup — shows on mount and during search.
   const [showLoading, setShowLoading] = useState(true);
   const pageLoadStartRef = useRef(0);
   const pageLoadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const MIN_PAGE_LOAD_MS = 1500;
+  const MIN_PAGE_LOAD_MS = MIN_MO_LOADING_MS;
 
   // Cleanup timer on unmount
   useEffect(() => {
@@ -249,7 +250,7 @@ function MoListPageContent({
     };
   }, []);
 
-  // Track store loading — show popup while loading, hide after min 1.5s
+  // Track store loading and keep the popup visible for the shared minimum.
   useEffect(() => {
     if (storeLoading) {
       if (pageLoadTimerRef.current) clearTimeout(pageLoadTimerRef.current);

@@ -16,6 +16,7 @@ import MoConfigPage from "./MoConfigPage";
 import MoDetailPage from "./MoDetailPage";
 import MoFieldOnlyDetailPage from "./MoFieldOnlyDetailPage";
 import { MoLoadingPopup, InfoModel } from "../../components/mo/popup";
+import { waitForMoLoading } from "../../utils/mo/loading";
 import { ChevronRight, RefreshCw, Check, X } from "lucide-react";
 import { FaHourglassHalf } from "react-icons/fa";
 import NoDataMessage from "../../components/NoDataMessage";
@@ -186,42 +187,22 @@ export default function MoHome(props: Props) {
   const fetchAvailableReportDivisions = useStore(
     (s) => s.fetchAvailableReportDivisions,
   );
-  // Local loading state with minimum 1.5-second display time
+  // Keep the report loading message readable during quick transitions.
   const [showLoading, setShowLoading] = useState(true);
-  const loadingStartRef = useRef(0);
-  const loadingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const MIN_LOADING_MS = 1500;
-
-  // Cleanup timer on unmount
+  const loadingStartedAt = useRef(performance.now());
   useEffect(() => {
-    return () => {
-      if (loadingTimerRef.current) clearTimeout(loadingTimerRef.current);
-    };
-  }, []);
-
-  // Ensure loading popup shows for at least 1.5 seconds
-  useEffect(() => {
+    let active = true;
     if (isLoading) {
-      // Clear any pending hide timer
-      if (loadingTimerRef.current) {
-        clearTimeout(loadingTimerRef.current);
-        loadingTimerRef.current = null;
-      }
-      loadingStartRef.current = Date.now();
+      loadingStartedAt.current = performance.now();
       setShowLoading(true);
-    } else if (loadingStartRef.current > 0) {
-      const elapsed = Date.now() - loadingStartRef.current;
-      const remaining = MIN_LOADING_MS - elapsed;
-      if (remaining > 0) {
-        loadingTimerRef.current = setTimeout(() => {
-          setShowLoading(false);
-          loadingTimerRef.current = null;
-        }, remaining);
-      } else {
-        setShowLoading(false);
-      }
-      loadingStartRef.current = 0;
+    } else {
+      void waitForMoLoading(loadingStartedAt.current).then(() => {
+        if (active) setShowLoading(false);
+      });
     }
+    return () => {
+      active = false;
+    };
   }, [isLoading]);
 
   // Field viewers fetch reports only from the field-list Search action.

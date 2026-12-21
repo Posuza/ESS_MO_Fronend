@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import { ChevronDown, ChevronRight, MapPin, PlusIcon, X } from "lucide-react";
 import styles from "./MoUpdateForm.module.css";
+import { waitForMoLoading } from "../../utils/mo/loading";
 import { useStore } from "../../store/store";
 import { HttpError } from "../../services/moReporTransaction.Service";
 import {
@@ -30,7 +31,7 @@ type Props = {
   reportData?: Record<string, unknown>;
   // submitRef signature extended to accept opts (approve / sendBack flags)
   submitRef?: React.MutableRefObject<
-    ((opts?: { approve?: boolean; sendBack?: boolean }) => Promise<void>) | null
+    ((opts?: { approve?: boolean; sendBack?: boolean }) => Promise<boolean>) | null
   >;
   isEditing?: boolean;
   onDirtyChange?: (dirty: boolean) => void;
@@ -63,8 +64,6 @@ const getWorkflowStatusClass = (tone: string) => {
   return styles["status-pending"];
 };
 
-/** Minimum time (ms) the submission loading popup must display */
-const MIN_UPDATE_MS = 1500;
 
 /** Sections 1-4: numeric count groups (personnel, leave, shift, training) */
 const group1: Array<{
@@ -503,7 +502,6 @@ export default function MoUpdateForm(props: Props) {
   const [failMessage, setFailMessage] = useState("");
 
   const [isUpdating, setIsUpdating] = useState(false);
-  const updateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // ---- 8. Group 2 Modal State (Discipline) ----
   const [showAddGroup2, setShowAddGroup2] = useState(false);
@@ -535,13 +533,6 @@ export default function MoUpdateForm(props: Props) {
   // ============================================================
   // EFFECTS
   // ============================================================
-
-  // -- Cleanup update timer on unmount --
-  useEffect(() => {
-    return () => {
-      if (updateTimerRef.current) clearTimeout(updateTimerRef.current);
-    };
-  }, []);
 
   // -- Fetch distinct discipline types --
   useEffect(() => {
@@ -884,7 +875,7 @@ export default function MoUpdateForm(props: Props) {
       approve?: boolean;
       sendBack?: boolean;
     }) => {
-      await doSave(opts);
+      return doSave(opts);
     };
     return () => {
       if (props.submitRef) props.submitRef.current = null;
@@ -1561,21 +1552,17 @@ export default function MoUpdateForm(props: Props) {
         });
       });
     }
-    if (guardPostMovements.length > 0)
-      payload.guard_post_movements = guardPostMovements;
+    payload.guard_post_movements = guardPostMovements;
 
     if (opts?.approve) {
       payload.approved_status = "APPROVED";
       payload.approved_by = authEmployee?.employee_code || "ADMIN";
       payload.approved_at = new Date().toISOString();
-      // Notify parent so its approvalStatus state stays in sync
-      props.onApprovalStatusChange?.("APPROVED");
     } else if (opts?.sendBack) {
       payload.approved_status = "REJECTED";
       payload.approved_remark = sanitizeMoFreeText(approvalRemark);
       payload.approved_by = authEmployee?.employee_code || "ADMIN";
       payload.approved_at = new Date().toISOString();
-      props.onApprovalStatusChange?.("REJECTED");
     } else {
       const isRejectedEditResubmit =
         props.isEditing && props.reportData?.approved_status === "REJECTED";
@@ -1593,40 +1580,49 @@ export default function MoUpdateForm(props: Props) {
       }
     }
 
+    const startedAt = performance.now();
     try {
       setIsUpdating(true);
-      const startTime = Date.now();
 
       const reportId = props.reportData?.id as number | undefined;
+      const requestPayload = opts?.approve
+        ? {
+            approved_status: payload.approved_status,
+            approved_by: payload.approved_by,
+            approved_at: payload.approved_at,
+          }
+        : opts?.sendBack
+          ? {
+              approved_status: payload.approved_status,
+              approved_remark: payload.approved_remark,
+              approved_by: payload.approved_by,
+              approved_at: payload.approved_at,
+            }
+          : payload;
       if (reportId) {
-        await updateReport(reportId, payload as any);
+        await updateReport(reportId, requestPayload as any);
       } else {
-        await createReport(payload as any);
+        await createReport(requestPayload as any);
       }
 
-      // Ensure minimum 1.5-second display time
-      const elapsed = Date.now() - startTime;
-      const remaining = MIN_UPDATE_MS - elapsed;
-      if (remaining > 0) {
-        await new Promise<void>((resolve) => {
-          updateTimerRef.current = setTimeout(resolve, remaining);
-        });
-      }
-
+      await waitForMoLoading(startedAt);
       setIsUpdating(false);
       if (!opts?.sendBack) {
         setShowSuccess(true);
       }
+      return true;
     } catch (err: unknown) {
+      await waitForMoLoading(startedAt);
       setIsUpdating(false);
       const msg = err instanceof Error ? err.message : String(err);
       // If the report was deleted by someone else (404), tell the parent to navigate back
       if (err instanceof HttpError && err.status === 404) {
         props.onReportNotFound?.(msg);
-        return;
+        return false;
       }
       setFailMessage(msg);
       setShowFail(true);
+      return false;
     }
   };
 

@@ -4,6 +4,7 @@ import styles from "./MoNewForm.module.css";
 import { useStore } from "../../store/store";
 import { ConfirmCancelDialog, InfoModel, MoLoadingPopup } from "./popup";
 import { sanitizeMoFreeText } from "../../utils/mo/textSanitizer";
+import { waitForMoLoading } from "../../utils/mo/loading";
 
 // ============================================================
 // TYPES & INTERFACES
@@ -44,8 +45,6 @@ const statusOptions = [
   { label: "ฉุกเฉิน", key: "danger" },
 ];
 
-/** Minimum time (ms) the submission loading popup must display */
-const MIN_SUBMIT_MS = 2000;
 
 /** Sections 1-4: numeric count groups (personnel, leave, shift, training) */
 const group1: Array<{
@@ -417,8 +416,6 @@ export default function MoNewForm(props: Props) {
   const [failMessage, setFailMessage] = useState("");
 
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const submitStartRef = useRef(0);
-  const submitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // ---- 8. Group 2 Modal State (Discipline) ----
   const [showAddGroup2, setShowAddGroup2] = useState(false);
@@ -454,13 +451,6 @@ export default function MoNewForm(props: Props) {
   // ==========================================================
   // EFFECTS
   // ==========================================================
-
-  // -- Cleanup submit timer on unmount --
-  useEffect(() => {
-    return () => {
-      if (submitTimerRef.current) clearTimeout(submitTimerRef.current);
-    };
-  }, []);
 
   // -- Validate selectedDivision against available options --
   useEffect(() => {
@@ -1131,23 +1121,16 @@ export default function MoNewForm(props: Props) {
       payload.approved_at = new Date().toISOString();
     }
 
+    const startedAt = performance.now();
     try {
-      submitStartRef.current = Date.now();
       setIsSubmitting(true);
 
       await createReport(payload as any);
-
-      const elapsed = Date.now() - submitStartRef.current;
-      const remaining = MIN_SUBMIT_MS - elapsed;
-      if (remaining > 0) {
-        await new Promise<void>((resolve) => {
-          submitTimerRef.current = setTimeout(resolve, remaining);
-        });
-      }
-
+      await waitForMoLoading(startedAt);
       setIsSubmitting(false);
       setShowSuccess(true);
     } catch (err: unknown) {
+      await waitForMoLoading(startedAt);
       setIsSubmitting(false);
       const msg = err instanceof Error ? err.message : String(err);
       setFailMessage(msg);

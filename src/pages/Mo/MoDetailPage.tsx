@@ -37,6 +37,7 @@ import {
 } from "./moPersistence";
 import { useMoContext } from "../../context/MoContext";
 import { getMoWorkflowDisplayStatus } from "../../utils/mo/workflowDisplay";
+import { MIN_MO_LOADING_MS, waitForMoLoading } from "../../utils/mo/loading";
 
 type Props = {
   onCancel?: () => void;
@@ -92,25 +93,23 @@ export default function MoDetailPage(props: Props) {
     "ผู้ใช้อื่นกำลังตรวจสอบแก้ไขอยู่ ไม่สามารถดำเนินการได้",
   );
 
-  // Delete loading popup with minimum 1.5-second display time
+  // Delete loading popup
   const [isDeleting, setIsDeleting] = useState(false);
-  const deleteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const MIN_DELETE_MS = 1500;
+  const [isEnteringEdit, setIsEnteringEdit] = useState(false);
+  const [isCancelingEdit, setIsCancelingEdit] = useState(false);
+  const [isWorkflowActionLoading, setIsWorkflowActionLoading] = useState(false);
 
-  // Initial page loading — don't mount form until data is ready + min 1.5s
+  // Initial page loading — don't mount form until data is ready
   const [pageDataReady, setPageDataReady] = useState(false);
   const [pageMinTimePassed, setPageMinTimePassed] = useState(false);
   const showPageLoading = !(pageDataReady && pageMinTimePassed);
 
   useEffect(() => {
-    const timer = setTimeout(() => setPageMinTimePassed(true), 1500);
-    return () => clearTimeout(timer);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (deleteTimerRef.current) clearTimeout(deleteTimerRef.current);
-    };
+    const timer = window.setTimeout(
+      () => setPageMinTimePassed(true),
+      MIN_MO_LOADING_MS,
+    );
+    return () => window.clearTimeout(timer);
   }, []);
 
   // ── Approval state — lifted up from MoUpdateForm so this page can own the approve/send-back buttons ──
@@ -123,7 +122,7 @@ export default function MoDetailPage(props: Props) {
 
   // ref that MoUpdateForm exposes so we can trigger a save (with optional approve flag) from here
   const submitRef = useRef<
-    ((opts?: { approve?: boolean; sendBack?: boolean }) => Promise<void>) | null
+    ((opts?: { approve?: boolean; sendBack?: boolean }) => Promise<boolean>) | null
   >(null);
 
   const currentEmployee = useStore((state) => state.authEmployee);
@@ -138,7 +137,6 @@ export default function MoDetailPage(props: Props) {
         setFetchErrorMessage(msg);
         setShowFetchError(true);
         setPageDataReady(true);
-        setPageMinTimePassed(true);
       });
     }
   }, [props.item?.id, fetchReportById]);
@@ -262,76 +260,13 @@ export default function MoDetailPage(props: Props) {
     setShowEditLockedWarning(true);
   }
 
-  async function getFreshWorkflowReport() {
-    if (!props.item?.id) return null;
-    const freshWorkflow = await sectorReportService.getWorkflowStatus(
-      props.item.id,
-    );
-    return {
-      freshWorkflow,
-      freshReport: {
-        ...workflowReport,
-        workflow_status: freshWorkflow.workflow_status ?? undefined,
-        updated_by: freshWorkflow.updated_by ?? undefined,
-      },
-    };
-  }
-
-  async function canRunApprovalAction(action: "approve" | "sendBack") {
-    const fresh = await getFreshWorkflowReport();
-    if (!fresh) return false;
-
-    const { freshWorkflow, freshReport } = fresh;
-    if (isWorkflowLockedByOther(currentEmployee, freshReport)) {
-      showWorkflowLockedWarning(
-        freshWorkflow.updated_by_position_name ||
-          getWorkflowRankLabel(freshWorkflow.workflow_status),
-      );
-      return false;
-    }
-
-    const canRun =
-      action === "approve"
-        ? canApproveWorkflowStep(currentEmployee, freshReport)
-        : canSendBackWorkflowStep(currentEmployee, freshReport);
-
-    if (!canRun) {
-      showWorkflowActionWarning(
-        "รายการนี้ยังไม่อยู่ในขั้นตอนอนุมัติของตำแหน่งคุณ",
-      );
-      return false;
-    }
-
-    return true;
-  }
-
   async function handleStartEdit() {
-    if (!props.item?.id) return;
+    if (!props.item?.id || isEnteringEdit) return;
     const rank = getWorkflowRank(currentEmployee?.rbac_group_key);
     if (!rank) return;
+    const startedAt = performance.now();
+    setIsEnteringEdit(true);
     try {
-      const freshWorkflow = await sectorReportService.getWorkflowStatus(
-        props.item.id,
-      );
-      const freshReport = {
-        ...workflowReport,
-        workflow_status: freshWorkflow.workflow_status ?? undefined,
-        updated_by: freshWorkflow.updated_by ?? undefined,
-      };
-      if (isWorkflowLockedByOther(currentEmployee, freshReport)) {
-        showWorkflowLockedWarning(
-          freshWorkflow.updated_by_position_name ||
-            getWorkflowRankLabel(freshWorkflow.workflow_status),
-        );
-        return;
-      }
-      if (
-        !canEditReportContent(currentEmployee, freshReport)
-      ) {
-        setFetchErrorMessage("รายการนี้ยังไม่อยู่ในขั้นตอนแก้ไขของตำแหน่งคุณ");
-        setShowFetchError(true);
-        return;
-      }
       await updateReport(props.item.id, {
         workflow_status: makeWorkflowStatus(rank, WorkflowState.EDITING),
       });
@@ -340,12 +275,18 @@ export default function MoDetailPage(props: Props) {
       const msg = err instanceof Error ? err.message : String(err);
       setFetchErrorMessage(msg);
       setShowFetchError(true);
+    } finally {
+      await waitForMoLoading(startedAt);
+      setIsEnteringEdit(false);
     }
   }
 
   async function handleCancelEdit() {
-    if (props.item?.id) {
-      try {
+    if (isCancelingEdit) return;
+    const startedAt = performance.now();
+    setIsCancelingEdit(true);
+    try {
+      if (props.item?.id) {
         const freshWorkflow = await sectorReportService.getWorkflowStatus(
           props.item.id,
         );
@@ -366,15 +307,17 @@ export default function MoDetailPage(props: Props) {
             workflow_status: restoreWorkflowStatus,
           });
         }
-      } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : String(err);
-        setFetchErrorMessage(msg);
-        setShowFetchError(true);
-        return;
       }
+      setIsEditing(false);
+      setIsDirty(false);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setFetchErrorMessage(msg);
+      setShowFetchError(true);
+    } finally {
+      await waitForMoLoading(startedAt);
+      setIsCancelingEdit(false);
     }
-    setIsEditing(false);
-    setIsDirty(false);
   }
 
   function handleSavedEdit() {
@@ -412,29 +355,19 @@ export default function MoDetailPage(props: Props) {
 
   function confirmDelete() {
     if (!props.item?.id) return;
+    const startedAt = performance.now();
     setShowConfirmDelete(false);
     setIsDeleting(true);
-    const startTime = Date.now();
-
     deleteReport(props.item.id)
-      .then(() => {
-        const elapsed = Date.now() - startTime;
-        const remaining = MIN_DELETE_MS - elapsed;
-        if (remaining > 0) {
-          deleteTimerRef.current = setTimeout(() => {
-            setIsDeleting(false);
-            setSuccessTitle("ลบรายการสำเร็จ!");
-            setSuccessDescription("ระบบได้ลบรายการนี้ออกจากระบบเรียบร้อยแล้ว");
-            setShowSuccess(true);
-          }, remaining);
-        } else {
-          setIsDeleting(false);
-          setSuccessTitle("ลบรายการสำเร็จ!");
-          setSuccessDescription("ระบบได้ลบรายการนี้ออกจากระบบเรียบร้อยแล้ว");
-          setShowSuccess(true);
-        }
+      .then(async () => {
+        await waitForMoLoading(startedAt);
+        setIsDeleting(false);
+        setSuccessTitle("ลบรายการสำเร็จ!");
+        setSuccessDescription("ระบบได้ลบรายการนี้ออกจากระบบเรียบร้อยแล้ว");
+        setShowSuccess(true);
       })
-      .catch((err) => {
+      .catch(async (err) => {
+        await waitForMoLoading(startedAt);
         setIsDeleting(false);
         const msg = err instanceof Error ? err.message : String(err);
         setFetchErrorMessage(msg);
@@ -444,25 +377,29 @@ export default function MoDetailPage(props: Props) {
 
   // ── Approve: verify fresh workflow first, then trigger MoUpdateForm's save ──
   const handleApprove = async () => {
+    if (isWorkflowActionLoading) return;
+    const startedAt = performance.now();
+    setIsWorkflowActionLoading(true);
     try {
-      const canRun = await canRunApprovalAction("approve");
-      if (!canRun) return;
-      setApprovalStatus("APPROVED");
       await submitRef.current?.({ approve: true });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       setFetchErrorMessage(msg);
       setShowFetchError(true);
+    } finally {
+      await waitForMoLoading(startedAt);
+      setIsWorkflowActionLoading(false);
     }
   };
 
   // ── Send back for revision: verify fresh workflow first, then save ──
   const handleSendBack = async () => {
+    if (isWorkflowActionLoading) return;
+    const startedAt = performance.now();
+    setIsWorkflowActionLoading(true);
     try {
-      const canRun = await canRunApprovalAction("sendBack");
-      if (!canRun) return;
-      setApprovalStatus("REJECTED");
-      await submitRef.current?.({ sendBack: true });
+      const saved = await submitRef.current?.({ sendBack: true });
+      if (!saved) return;
       if (props.item?.id) {
         await fetchReportById(props.item.id);
       }
@@ -472,6 +409,9 @@ export default function MoDetailPage(props: Props) {
       const msg = err instanceof Error ? err.message : String(err);
       setFetchErrorMessage(msg);
       setShowFetchError(true);
+    } finally {
+      await waitForMoLoading(startedAt);
+      setIsWorkflowActionLoading(false);
     }
   };
 
@@ -493,6 +433,7 @@ export default function MoDetailPage(props: Props) {
                   }
                   aria-label="Edit"
                   onClick={handleStartEdit}
+                  disabled={isEnteringEdit}
                 >
                   <Pencil size={18} />
                 </button>
@@ -526,7 +467,10 @@ export default function MoDetailPage(props: Props) {
       />
 
       <MoLoadingPopup open={isDeleting} message="กำลังลบข้อมูล..." />
+      <MoLoadingPopup open={isEnteringEdit} message="กำลังเปิดการแก้ไข..." />
+      <MoLoadingPopup open={isCancelingEdit} message="กำลังยกเลิกการแก้ไข..." />
       <MoLoadingPopup open={showPageLoading} message="กำลังโหลดข้อมูล..." />
+      <MoLoadingPopup open={isWorkflowActionLoading} message="กำลังบันทึกผลการอนุมัติ..." />
 
       <InfoModel
         open={showSuccess}
@@ -616,6 +560,7 @@ export default function MoDetailPage(props: Props) {
                   styles,
                 )}`}
                 onClick={handleApprove}
+                disabled={isWorkflowActionLoading}
               >
                 อนุมัติรายงาน
               </button>
@@ -625,7 +570,7 @@ export default function MoDetailPage(props: Props) {
             <button
               type="button"
               className={styles["guts-reactive-btn"]}
-              disabled={!canSendBack}
+              disabled={!canSendBack || isWorkflowActionLoading}
               style={
                 !canSendBack
                   ? { opacity: 0.4, cursor: "not-allowed" }

@@ -18,6 +18,7 @@ import {
 } from "./moPersistence";
 import { useMoContext } from "../../context/MoContext";
 import { canSeeFieldGroup } from "../../utils/mo/positionAccess";
+import { MIN_MO_LOADING_MS } from "../../utils/mo/loading";
 
 type ReportListItem = SectorReport & {
   department?: string;
@@ -59,11 +60,11 @@ export default function MoReportPage({
   const storeLoading = useStore((state) => state.isLoading);
 
   // Page loading popup — same concept as MoHome
-  // Shows until: min 1.5s passed AND store is no longer loading
+  // Shows until the request finishes and the shared minimum has passed.
   const [showLoading, setShowLoading] = useState(true);
   const pageLoadStartRef = useRef(0);
   const pageLoadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const MIN_PAGE_LOAD_MS = 1500;
+  const MIN_PAGE_LOAD_MS = MIN_MO_LOADING_MS;
 
   useEffect(() => {
     pageLoadStartRef.current = Date.now();
@@ -73,6 +74,12 @@ export default function MoReportPage({
   }, []);
 
   useEffect(() => {
+    if (storeLoading) {
+      if (pageLoadTimerRef.current) clearTimeout(pageLoadTimerRef.current);
+      pageLoadStartRef.current = Date.now();
+      setShowLoading(true);
+      return;
+    }
     if (!storeLoading && showLoading) {
       const elapsed = Date.now() - pageLoadStartRef.current;
       const remaining = MIN_PAGE_LOAD_MS - elapsed;
@@ -356,7 +363,9 @@ export default function MoReportPage({
   // Edit mode state — threaded through to MoUpdateForm in MoSectorDetailForm
   const [isEditing, setIsEditing] = useState(savedState?.isEditing ?? false);
   const [isDirty, setIsDirty] = useState(false);
-  const submitRef = useRef<(() => Promise<void>) | null>(null);
+  const submitRef = useRef<
+    ((opts?: { approve?: boolean; sendBack?: boolean }) => Promise<boolean>) | null
+  >(null);
 
   useEffect(() => {
     persistMoReportState({

@@ -13,6 +13,7 @@ import {
 } from "./moPersistence";
 import fieldStyles from "./MoFieldOnlyListPage.module.css";
 import sharedStyles from "./MoListPage.module.css";
+import { MIN_MO_LOADING_MS } from "../../utils/mo/loading";
 
 const DEPARTMENT_NAMES = {
   4: "ฝ่ายปฎิบัติการภาค 1",
@@ -250,7 +251,7 @@ export default function MoFieldOnlyListPage({
     }
     if (!showLoading) return;
 
-    const remaining = 1500 - (Date.now() - pageLoadStartRef.current);
+    const remaining = MIN_MO_LOADING_MS - (Date.now() - pageLoadStartRef.current);
     if (remaining > 0) {
       pageLoadTimerRef.current = setTimeout(() => setShowLoading(false), remaining);
     } else {

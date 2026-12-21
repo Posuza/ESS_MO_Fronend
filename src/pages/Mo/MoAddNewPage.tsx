@@ -3,6 +3,7 @@ import MoNewForm from "../../components/mo/MoNewForm";
 import { useStore } from "../../store/store";
 import { ConfirmCancelDialog, MoLoadingPopup } from "../../components/mo/popup";
 import styles from "./MoAddNewPage.module.css";
+import { MIN_MO_LOADING_MS } from "../../utils/mo/loading";
 
 type Props = {
   onCancel: () => void;
@@ -20,7 +21,7 @@ export default function MoAddNewPage({ onCancel }: Props) {
   const [showConfirmCancel, setShowConfirmCancel] = useState(false);
   const loadingStartRef = useRef(0);
   const loadingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const MIN_LOADING_MS = 1500;
+  const MIN_LOADING_MS = MIN_MO_LOADING_MS;
 
   // Cleanup timer on unmount
   useEffect(() => {
