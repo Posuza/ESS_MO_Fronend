@@ -1,4 +1,5 @@
 import { API_URL, API_CONFIG } from "../config/api.config";
+import { versionedPayload, versionedDeletePath } from "../utils/mo/reportVersion";
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -20,6 +21,7 @@ export interface SectorReportProject {
 
 export interface SectorReport {
   id: number;
+  version: number;
   department_id: number;
   department_name: string;
   division_id: number;
@@ -112,6 +114,7 @@ export interface EmployeeTodayReport {
 
 export interface MoWorkflowStatus {
   mo_daily_transaction_id: number;
+  version: number;
   workflow_status?: string | null;
   updated_by?: string | null;
   updated_by_position_name?: string | null;
@@ -153,7 +156,8 @@ export function isMoWorkflowBusyError(error: unknown): error is HttpError {
     error instanceof HttpError &&
     error.status === 409 &&
     (error.message.includes("Another request for this report is being processed") ||
-      error.message.includes("กำลังถูกแก้ไข"))
+      error.message.includes("กำลังถูกแก้ไข") ||
+      error.message.includes("Report changed; reload before retrying"))
   );
 }
 
@@ -212,12 +216,12 @@ export const sectorReportService = {
   async update(id: number, data: any): Promise<SectorReport> {
     return request<SectorReport>(`/${id}`, {
       method: "PATCH",
-      body: JSON.stringify(data),
+      body: JSON.stringify(versionedPayload(data)),
     });
   },
 
-  async delete(id: number): Promise<void> {
-    await request<void>(`/${id}`, { method: "DELETE" });
+  async delete(id: number, version: unknown): Promise<void> {
+    await request<void>(versionedDeletePath(id, version), { method: "DELETE" });
   },
 
   // ── Derived / convenience methods ────────────────────────────────────────

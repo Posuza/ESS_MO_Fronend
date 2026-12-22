@@ -446,7 +446,7 @@ export default function MoReportPage({
       selectedTransactionId;
     if (!idToDelete) return;
     setShowConfirmDelete(false);
-    deleteReport(Number(idToDelete))
+    deleteReport(Number(idToDelete), currentReport.version)
       .then(() => {
         setSuccessTitle("ลบรายการสำเร็จ!");
         setSuccessDescription("ระบบได้ลบรายการนี้ออกจากระบบเรียบร้อยแล้ว");

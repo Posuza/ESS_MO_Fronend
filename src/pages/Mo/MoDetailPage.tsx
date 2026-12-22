@@ -308,7 +308,7 @@ export default function MoDetailPage(props: Props) {
       // The conflict popup still works if the status request is unavailable.
     }
     showWorkflowActionWarning(
-      "ผู้ใช้อื่นกำลังดำเนินการกับรายงานนี้ กรุณาลองอีกครั้ง",
+      "รายงานนี้มีการเปลี่ยนแปลงหรือกำลังถูกแก้ไข กรุณาเปิดรายงานใหม่ก่อนลองอีกครั้ง",
     );
   }
 
@@ -365,6 +365,7 @@ export default function MoDetailPage(props: Props) {
       }
       await updateReport(props.item.id, {
         workflow_status: makeWorkflowStatus(rank, WorkflowState.EDITING),
+        version: workflowReport.version,
       });
       setIsEditing(true);
     } catch (err: unknown) {
@@ -405,6 +406,7 @@ export default function MoDetailPage(props: Props) {
         ) {
           await updateReport(props.item.id, {
             workflow_status: restoreWorkflowStatus,
+            version: workflowReport.version,
           });
         }
       }
@@ -463,7 +465,7 @@ export default function MoDetailPage(props: Props) {
     const startedAt = performance.now();
     setShowConfirmDelete(false);
     setIsDeleting(true);
-    deleteReport(props.item.id)
+    deleteReport(props.item.id, workflowReport.version)
       .then(async () => {
         await waitForMoLoading(startedAt);
         setIsDeleting(false);
