@@ -30,3 +30,34 @@ test("legacy report CRUD uses the existing API without schema version fields", a
   await sectorReportService.delete(101);
   assert.equal(calls[3].url, "http://isolated.invalid/mo-daily-transactions/101");
 });
+
+test("simultaneous identical report reads share only the pending request", async (t) => {
+  const calls = [];
+  const pending = [];
+  t.mock.method(globalThis, "fetch", (url) => {
+    calls.push(url);
+    return new Promise((resolve) => pending.push(resolve));
+  });
+  const filters = {department_id: 4, start_date: "2026-12-22", end_date: "2026-12-22"};
+  const a = sectorReportService.getAll(filters);
+  const b = sectorReportService.getAll({...filters});
+  const other = sectorReportService.getAll({...filters, department_id: 5});
+  assert.equal(calls.length, 2);
+  pending.shift()(new Response("[]"));
+  pending.shift()(new Response("[]"));
+  await Promise.all([a,b,other]);
+  const retry = sectorReportService.getAll(filters);
+  assert.equal(calls.length, 3, "a completed request must not be cached");
+  pending.shift()(new Response(JSON.stringify({detail:"unavailable"}), {status:503}));
+  await assert.rejects(retry, /unavailable/);
+  const detailA = sectorReportService.getById(101);
+  const detailB = sectorReportService.getById(101);
+  assert.equal(calls.length, 4);
+  pending.shift()(new Response(JSON.stringify({mo_daily_transaction_id:101})));
+  assert.equal((await detailA).id, 101);
+  assert.equal((await detailB).id, 101);
+  const again = sectorReportService.getAll(filters);
+  assert.equal(calls.length, 5, "failure must release the in-flight entry");
+  pending.shift()(new Response("[]"));
+  await again;
+});

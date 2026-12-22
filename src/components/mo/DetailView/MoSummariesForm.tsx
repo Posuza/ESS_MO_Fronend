@@ -15,6 +15,7 @@ type Props = {
   departments?: EmployeeDepartment[];
   departmentId?: number | null;
   selectedDate?: string;
+  onLoadError?: (message: string) => void;
 };
 
 interface GroupItem {
@@ -90,8 +91,12 @@ export default function MoSummariesForm(props: Props) {
       filters.end_date = props.selectedDate;
     }
 
-    fetchReports(filters);
-  }, [props.departmentId, props.selectedDate, authEmployee?.department_id]);
+    let active = true;
+    void fetchReports(filters).catch((error: unknown) => {
+      if (active) props.onLoadError?.(error instanceof Error ? error.message : String(error));
+    });
+    return () => { active = false; };
+  }, [props.departmentId, props.selectedDate, authEmployee?.department_id, fetchReports, props.onLoadError]);
 
   // ── Derive departments from fetched reports ────────────────────────────────
   const derivedDepartments: EmployeeDepartment[] = useMemo(() => {

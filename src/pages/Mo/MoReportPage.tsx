@@ -574,10 +574,8 @@ export default function MoReportPage({
         description={actionErrorMessage}
       />
 
-      {/* Content — only mount after initial loading is done */}
-      {!showLoading && (
-        <>
-          {/* Content — MoReportPage decides what to show */}
+      {/* Keep the fetching views mounted while the loading overlay is visible. */}
+      <>
           {isEditing ? (
             <MoUpdateForm
               reportData={currentReport as unknown as Record<string, unknown>}
@@ -595,16 +593,17 @@ export default function MoReportPage({
               selectedTransactionId={selectedTransactionId}
               departmentId={selectedSectorId}
               selectedDate={selectedDate}
+              onLoadError={setActionErrorMessage}
             />
           ) : (
             <DetailViewer
               view="summary"
               departmentId={selectedSectorId}
               selectedDate={selectedDate}
+              onLoadError={setActionErrorMessage}
             />
           )}
-        </>
-      )}
+      </>
 
       <div className={styles["mo-back-outer"]}>
         <button

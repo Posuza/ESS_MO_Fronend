@@ -5,6 +5,7 @@ import { useStore } from "../../../store/store";
 type Props = {
   onCancel?: () => void;
   selectedTransactionId?: number | null;
+  onLoadError?: (message: string) => void;
 };
 
 interface GroupItem {
@@ -25,10 +26,14 @@ export default function MoSectorDetailForm(props: Props) {
   const { fetchReportById, currentReport, reports } = useStore();
 
   useEffect(() => {
+    let active = true;
     if (props.selectedTransactionId) {
-      fetchReportById(props.selectedTransactionId);
+      void fetchReportById(props.selectedTransactionId).catch((error: unknown) => {
+        if (active) props.onLoadError?.(error instanceof Error ? error.message : String(error));
+      });
     }
-  }, [props.selectedTransactionId, fetchReportById]);
+    return () => { active = false; };
+  }, [props.selectedTransactionId, fetchReportById, props.onLoadError]);
 
   const reportData =
     currentReport?.id === props.selectedTransactionId

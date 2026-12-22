@@ -157,13 +157,17 @@ export function isMoWorkflowBusyError(error: unknown): error is HttpError {
   );
 }
 
-async function request<T>(path: string, options?: RequestInit): Promise<T> {
+async function request<T>(
+  path: string,
+  options?: RequestInit,
+  authHeaders = API_CONFIG.getAuthHeader(),
+): Promise<T> {
   const url = `${API_URL}/mo-daily-transactions${path}`;
   const res = await fetch(url, {
     ...API_CONFIG,
     headers: {
       ...API_CONFIG.headers,
-      ...API_CONFIG.getAuthHeader(),
+      ...authHeaders,
       ...((options?.headers as Record<string, string>) ?? {}),
     },
     ...options,
@@ -191,18 +195,36 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   return { ...data, id: data.mo_daily_transaction_id } as T;
 }
 
+// Coalesce only simultaneous identical report reads, scoped to the current
+// authentication headers. Completed requests are never cached.
+const pendingReportReads = new Map<string, Promise<unknown>>();
+
+function readReport<T>(path: string): Promise<T> {
+  const authHeaders = API_CONFIG.getAuthHeader();
+  const key = JSON.stringify([path, authHeaders]);
+  const existing = pendingReportReads.get(key);
+  if (existing) return existing as Promise<T>;
+
+  const pending = request<T>(path, undefined, authHeaders).finally(() => {
+    if (pendingReportReads.get(key) === pending) pendingReportReads.delete(key);
+  });
+  pendingReportReads.set(key, pending);
+  return pending;
+}
+
 // ── CRUD Service ───────────────────────────────────────────────────────────
 
 export const sectorReportService = {
   async getAll(filters?: SectorReportFilters): Promise<SectorReport[]> {
-    return request<SectorReport[]>(`/${toQuery(filters)}`);
+    return readReport<SectorReport[]>(`/${toQuery(filters)}`);
   },
 
   async getById(id: number): Promise<SectorReport> {
-    return request<SectorReport>(`/${id}`);
+    return readReport<SectorReport>(`/${id}`);
   },
 
   async create(data: any): Promise<SectorReport> {
+    pendingReportReads.clear();
     return request<SectorReport>("/", {
       method: "POST",
       body: JSON.stringify(data),
@@ -210,6 +232,7 @@ export const sectorReportService = {
   },
 
   async update(id: number, data: any): Promise<SectorReport> {
+    pendingReportReads.clear();
     return request<SectorReport>(`/${id}`, {
       method: "PATCH",
       body: JSON.stringify(data),
@@ -217,6 +240,7 @@ export const sectorReportService = {
   },
 
   async delete(id: number): Promise<void> {
+    pendingReportReads.clear();
     await request<void>(`/${id}`, { method: "DELETE" });
   },
 

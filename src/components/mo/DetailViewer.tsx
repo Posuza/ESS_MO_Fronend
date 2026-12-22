@@ -7,12 +7,14 @@ type Props =
       selectedTransactionId: number;
       departmentId?: number | null;
       selectedDate?: string;
+      onLoadError?: (message: string) => void;
     }
   | {
       view: "summary";
       selectedTransactionId?: null;
       departmentId?: number | null;
       selectedDate?: string;
+      onLoadError?: (message: string) => void;
     };
 
 export default function DetailViewer(props: Props) {
@@ -21,6 +23,7 @@ export default function DetailViewer(props: Props) {
       return (
         <MoSectorDetailForm
           selectedTransactionId={props.selectedTransactionId}
+          onLoadError={props.onLoadError}
         />
       );
     case "summary":
@@ -28,6 +31,7 @@ export default function DetailViewer(props: Props) {
         <MoSummariesForm
           departmentId={props.departmentId}
           selectedDate={props.selectedDate}
+          onLoadError={props.onLoadError}
         />
       );
     default:
