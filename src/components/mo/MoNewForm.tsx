@@ -5,6 +5,7 @@ import { useStore } from "../../store/store";
 import { ConfirmCancelDialog, InfoModel, MoLoadingPopup } from "./popup";
 import { sanitizeMoFreeText } from "../../utils/mo/textSanitizer";
 import { waitForMoLoading } from "../../utils/mo/loading";
+import { isMoWorkflowBusyError } from "../../services/moReporTransaction.Service";
 
 // ============================================================
 // TYPES & INTERFACES
@@ -414,6 +415,7 @@ export default function MoNewForm(props: Props) {
   const [showSuccess, setShowSuccess] = useState(false);
   const [showFail, setShowFail] = useState(false);
   const [failMessage, setFailMessage] = useState("");
+  const [stayAfterFailure, setStayAfterFailure] = useState(false);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -1132,8 +1134,13 @@ export default function MoNewForm(props: Props) {
     } catch (err: unknown) {
       await waitForMoLoading(startedAt);
       setIsSubmitting(false);
-      const msg = err instanceof Error ? err.message : String(err);
-      setFailMessage(msg);
+      const busy = isMoWorkflowBusyError(err);
+      setStayAfterFailure(busy);
+      setFailMessage(
+        busy
+          ? "ผู้ใช้อื่นกำลังบันทึกรายงานของหน่วยงานนี้ กรุณาลองอีกครั้ง"
+          : err instanceof Error ? err.message : String(err),
+      );
       setShowFail(true);
     }
   };
@@ -2526,6 +2533,7 @@ export default function MoNewForm(props: Props) {
         open={showFail}
         onClose={() => {
           setShowFail(false);
+          if (stayAfterFailure) return;
           if (props.onCancel) props.onCancel();
           else window.history.back();
         }}

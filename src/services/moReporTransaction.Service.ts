@@ -148,6 +148,15 @@ export class HttpError extends Error {
   }
 }
 
+export function isMoWorkflowBusyError(error: unknown): error is HttpError {
+  return (
+    error instanceof HttpError &&
+    error.status === 409 &&
+    (error.message.includes("Another request for this report is being processed") ||
+      error.message.includes("กำลังถูกแก้ไข"))
+  );
+}
+
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const url = `${API_URL}/mo-daily-transactions${path}`;
   const res = await fetch(url, {

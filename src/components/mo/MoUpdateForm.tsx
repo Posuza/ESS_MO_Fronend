@@ -3,7 +3,7 @@ import { ChevronDown, ChevronRight, MapPin, PlusIcon, X } from "lucide-react";
 import styles from "./MoUpdateForm.module.css";
 import { waitForMoLoading } from "../../utils/mo/loading";
 import { useStore } from "../../store/store";
-import { HttpError } from "../../services/moReporTransaction.Service";
+import { HttpError, isMoWorkflowBusyError } from "../../services/moReporTransaction.Service";
 import {
   ConfirmCancelDialog,
   ConfirmSubmitDialog,
@@ -40,6 +40,7 @@ type Props = {
   /** Called after a failed save — parent should refetch fresh data from backend */
   onRefreshData?: () => Promise<void> | void;
   onReportNotFound?: (message: string) => void;
+  onWorkflowConflict?: () => Promise<void> | void;
   // ── Approval state owned by parent (MoDetailPage) ──
   externalApprovalStatus?: "PENDING" | "APPROVED" | "REJECTED";
   onApprovalStatusChange?: (
@@ -1618,6 +1619,15 @@ export default function MoUpdateForm(props: Props) {
       // If the report was deleted by someone else (404), tell the parent to navigate back
       if (err instanceof HttpError && err.status === 404) {
         props.onReportNotFound?.(msg);
+        return false;
+      }
+      if (isMoWorkflowBusyError(err)) {
+        if (props.onWorkflowConflict) {
+          await props.onWorkflowConflict();
+        } else {
+          setFailMessage("ผู้ใช้อื่นกำลังดำเนินการกับรายงานนี้ กรุณาลองอีกครั้ง");
+          setShowFail(true);
+        }
         return false;
       }
       setFailMessage(msg);

@@ -12,6 +12,7 @@ import { useStore } from "../../store/store";
 import type { SectorReport } from "../../services/moReporTransaction.Service";
 import {
   HttpError,
+  isMoWorkflowBusyError,
   sectorReportService,
 } from "../../services/moReporTransaction.Service";
 import { getLocalTodayYYYYMMDD } from "../../utils/mo/date";
@@ -260,6 +261,70 @@ export default function MoDetailPage(props: Props) {
     setShowEditLockedWarning(true);
   }
 
+  async function getFreshWorkflowReport() {
+    if (!props.item?.id) return null;
+    const freshWorkflow = await sectorReportService.getWorkflowStatus(
+      props.item.id,
+    );
+    return {
+      freshWorkflow,
+      freshReport: {
+        ...workflowReport,
+        workflow_status: freshWorkflow.workflow_status ?? undefined,
+        updated_by: freshWorkflow.updated_by ?? undefined,
+      },
+    };
+  }
+
+  async function showLatestWorkflowConflict() {
+    try {
+      const fresh = await getFreshWorkflowReport();
+      if (fresh && isWorkflowLockedByOther(currentEmployee, fresh.freshReport)) {
+        showWorkflowLockedWarning(
+          fresh.freshWorkflow.updated_by_position_name ||
+            getWorkflowRankLabel(fresh.freshWorkflow.workflow_status),
+        );
+        return;
+      }
+    } catch (err: unknown) {
+      if (err instanceof HttpError && err.status === 404) {
+        setFetchErrorMessage(err.message);
+        setShowFetchError(true);
+        return;
+      }
+      // The conflict popup still works if the status request is unavailable.
+    }
+    showWorkflowActionWarning(
+      "ผู้ใช้อื่นกำลังดำเนินการกับรายงานนี้ กรุณาลองอีกครั้ง",
+    );
+  }
+
+  async function canRunApprovalAction(action: "approve" | "sendBack") {
+    const fresh = await getFreshWorkflowReport();
+    if (!fresh) return false;
+
+    const { freshWorkflow, freshReport } = fresh;
+    if (isWorkflowLockedByOther(currentEmployee, freshReport)) {
+      showWorkflowLockedWarning(
+        freshWorkflow.updated_by_position_name ||
+          getWorkflowRankLabel(freshWorkflow.workflow_status),
+      );
+      return false;
+    }
+
+    const canRun =
+      action === "approve"
+        ? canApproveWorkflowStep(currentEmployee, freshReport)
+        : canSendBackWorkflowStep(currentEmployee, freshReport);
+    if (!canRun) {
+      showWorkflowActionWarning(
+        "รายการนี้ยังไม่อยู่ในขั้นตอนอนุมัติของตำแหน่งคุณ",
+      );
+      return false;
+    }
+    return true;
+  }
+
   async function handleStartEdit() {
     if (!props.item?.id || isEnteringEdit) return;
     const rank = getWorkflowRank(currentEmployee?.rbac_group_key);
@@ -267,11 +332,31 @@ export default function MoDetailPage(props: Props) {
     const startedAt = performance.now();
     setIsEnteringEdit(true);
     try {
+      const fresh = await getFreshWorkflowReport();
+      if (!fresh) return;
+      const { freshWorkflow, freshReport } = fresh;
+      if (isWorkflowLockedByOther(currentEmployee, freshReport)) {
+        showWorkflowLockedWarning(
+          freshWorkflow.updated_by_position_name ||
+            getWorkflowRankLabel(freshWorkflow.workflow_status),
+        );
+        return;
+      }
+      if (!canEditReportContent(currentEmployee, freshReport)) {
+        showWorkflowActionWarning(
+          "รายการนี้ยังไม่อยู่ในขั้นตอนแก้ไขของตำแหน่งคุณ",
+        );
+        return;
+      }
       await updateReport(props.item.id, {
         workflow_status: makeWorkflowStatus(rank, WorkflowState.EDITING),
       });
       setIsEditing(true);
     } catch (err: unknown) {
+      if (isMoWorkflowBusyError(err)) {
+        await showLatestWorkflowConflict();
+        return;
+      }
       const msg = err instanceof Error ? err.message : String(err);
       setFetchErrorMessage(msg);
       setShowFetchError(true);
@@ -311,6 +396,10 @@ export default function MoDetailPage(props: Props) {
       setIsEditing(false);
       setIsDirty(false);
     } catch (err: unknown) {
+      if (isMoWorkflowBusyError(err)) {
+        await showLatestWorkflowConflict();
+        return;
+      }
       const msg = err instanceof Error ? err.message : String(err);
       setFetchErrorMessage(msg);
       setShowFetchError(true);
@@ -369,6 +458,10 @@ export default function MoDetailPage(props: Props) {
       .catch(async (err) => {
         await waitForMoLoading(startedAt);
         setIsDeleting(false);
+        if (isMoWorkflowBusyError(err)) {
+          await showLatestWorkflowConflict();
+          return;
+        }
         const msg = err instanceof Error ? err.message : String(err);
         setFetchErrorMessage(msg);
         setShowFetchError(true);
@@ -381,8 +474,13 @@ export default function MoDetailPage(props: Props) {
     const startedAt = performance.now();
     setIsWorkflowActionLoading(true);
     try {
+      if (!(await canRunApprovalAction("approve"))) return;
       await submitRef.current?.({ approve: true });
     } catch (err: unknown) {
+      if (isMoWorkflowBusyError(err)) {
+        await showLatestWorkflowConflict();
+        return;
+      }
       const msg = err instanceof Error ? err.message : String(err);
       setFetchErrorMessage(msg);
       setShowFetchError(true);
@@ -398,6 +496,7 @@ export default function MoDetailPage(props: Props) {
     const startedAt = performance.now();
     setIsWorkflowActionLoading(true);
     try {
+      if (!(await canRunApprovalAction("sendBack"))) return;
       const saved = await submitRef.current?.({ sendBack: true });
       if (!saved) return;
       if (props.item?.id) {
@@ -406,6 +505,10 @@ export default function MoDetailPage(props: Props) {
       setIsEditing(false);
       setIsDirty(false);
     } catch (err: unknown) {
+      if (isMoWorkflowBusyError(err)) {
+        await showLatestWorkflowConflict();
+        return;
+      }
       const msg = err instanceof Error ? err.message : String(err);
       setFetchErrorMessage(msg);
       setShowFetchError(true);
@@ -524,6 +627,7 @@ export default function MoDetailPage(props: Props) {
             setFetchErrorMessage(message);
             setShowFetchError(true);
           }}
+          onWorkflowConflict={showLatestWorkflowConflict}
           onRefreshData={async () => {
             if (!props.item?.id) return;
             try {
