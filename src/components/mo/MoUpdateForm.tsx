@@ -1602,10 +1602,7 @@ export default function MoUpdateForm(props: Props) {
             }
           : payload;
       if (reportId) {
-        await updateReport(reportId, {
-          ...requestPayload,
-          version: props.reportData?.version,
-        });
+        await updateReport(reportId, requestPayload as any);
       } else {
         await createReport(requestPayload as any);
       }

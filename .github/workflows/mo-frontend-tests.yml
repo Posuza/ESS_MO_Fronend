@@ -1,4 +1,4 @@
-name: MO frontend build and version contract
+name: MO frontend build and report contract
 on:
   push:
     branches: [development]
@@ -21,5 +21,5 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: node --experimental-strip-types --test tests/mo-report-version.test.mjs
+      - run: node --experimental-strip-types --test tests/mo-report-api.test.mjs
       - run: npm run build

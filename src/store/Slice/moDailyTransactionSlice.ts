@@ -29,7 +29,7 @@ export interface SectorReportSlice {
   fetchReportById: (id: number) => Promise<void>;
   createReport: (data: any) => Promise<void>;
   updateReport: (id: number, data: any) => Promise<void>;
-  deleteReport: (id: number, version: unknown) => Promise<void>;
+  deleteReport: (id: number) => Promise<void>;
 
   /**
    * Fetch today's existing report for a department + employee.
@@ -142,10 +142,10 @@ export const createSectorReportSlice: StateCreator<
     }
   },
 
-  deleteReport: async (id: number, version: unknown) => {
+  deleteReport: async (id: number) => {
     set({ isLoading: true, error: null });
     try {
-      await sectorReportService.delete(id, version);
+      await sectorReportService.delete(id);
       set((state) => ({
         reports: state.reports.filter((r) => r.id !== id),
         currentReport:
