@@ -56,9 +56,16 @@ function getItemSearchDate(item: any, fallbackDate: string) {
 function normalizePositionLabel(positionName?: string | null) {
   const value = String(positionName ?? "").trim();
   if (!value) return "ผู้ใช้อื่น";
-  if (value.includes("ผู้จัดการ")) return "ผู้จัดการ";
-  if (value.includes("ผู้อำนวยการ")) return "ผู้อำนวยการ";
   return value;
+}
+
+function editingActorLabel(
+  positionName?: string | null,
+  employeeCode?: string | null,
+) {
+  const position = normalizePositionLabel(positionName);
+  const code = String(employeeCode ?? "").trim();
+  return code ? `${position} (รหัสพนักงาน ${code})` : position;
 }
 
 const getWorkflowStatusClass = (
@@ -248,10 +255,12 @@ export default function MoDetailPage(props: Props) {
     isReportDateToday &&
     canEditReportContent(currentEmployee, workflowReport);
 
-  function showWorkflowLockedWarning(positionName?: string | null) {
-    const positionLabel = normalizePositionLabel(positionName);
+  function showWorkflowLockedWarning(
+    positionName?: string | null,
+    employeeCode?: string | null,
+  ) {
     setEditLockedMessage(
-      `${positionLabel}กำลังตรวจสอบแก้ไขอยู่ ไม่สามารถดำเนินการได้`,
+      `${editingActorLabel(positionName, employeeCode)} กำลังตรวจสอบแก้ไขอยู่ ไม่สามารถดำเนินการได้`,
     );
     setShowEditLockedWarning(true);
   }
@@ -283,6 +292,7 @@ export default function MoDetailPage(props: Props) {
         showWorkflowLockedWarning(
           fresh.freshWorkflow.updated_by_position_name ||
             getWorkflowRankLabel(fresh.freshWorkflow.workflow_status),
+          fresh.freshWorkflow.updated_by,
         );
         return;
       }
@@ -308,6 +318,7 @@ export default function MoDetailPage(props: Props) {
       showWorkflowLockedWarning(
         freshWorkflow.updated_by_position_name ||
           getWorkflowRankLabel(freshWorkflow.workflow_status),
+        freshWorkflow.updated_by,
       );
       return false;
     }
@@ -339,6 +350,7 @@ export default function MoDetailPage(props: Props) {
         showWorkflowLockedWarning(
           freshWorkflow.updated_by_position_name ||
             getWorkflowRankLabel(freshWorkflow.workflow_status),
+          freshWorkflow.updated_by,
         );
         return;
       }
@@ -431,6 +443,7 @@ export default function MoDetailPage(props: Props) {
         showWorkflowLockedWarning(
           freshWorkflow.updated_by_position_name ||
             getWorkflowRankLabel(freshWorkflow.workflow_status),
+          freshWorkflow.updated_by,
         );
         return;
       }
@@ -531,7 +544,7 @@ export default function MoDetailPage(props: Props) {
                   className={styles["guts-icon-btn"]}
                   title={
                     workflowLockedByOther
-                      ? `${editingPositionLabel}กำลังตรวจสอบแก้ไขอยู่ ไม่สามารถดำเนินการได้`
+                      ? `${editingActorLabel(editingPositionLabel, workflowReport.updated_by)} กำลังตรวจสอบแก้ไขอยู่ ไม่สามารถดำเนินการได้`
                       : "แก้ไข"
                   }
                   aria-label="Edit"
