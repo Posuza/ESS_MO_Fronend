@@ -275,7 +275,7 @@ export default function ChangePasswordModal({
       {/* Result Popups */}
       {resultSuccess ? (
         <BigIconSuccessSmsPopUp
-          open={showResult}
+          open={showResult && !loading}
           icon={successIcon}
           iconColor={successIconColor}
           title={successTitle}
@@ -284,7 +284,7 @@ export default function ChangePasswordModal({
         />
       ) : (
         <TimingMessagePopUp
-          open={showResult}
+          open={showResult && !loading}
           variant="warning"
           message={resultMessage}
           errorKey={null}

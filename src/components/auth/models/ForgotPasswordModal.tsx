@@ -162,7 +162,7 @@ export default function ForgotPasswordModal({
 
       {resultSuccess ? (
         <BigIconSuccessSmsPopUp
-          open={showResult}
+          open={showResult && !loading}
           icon={<MailCheck size={80} />}
           iconColor="gray"
           title="กรุณาตรวจสอบรหัสผ่านของคุณในอีเมล์"
@@ -175,7 +175,7 @@ export default function ForgotPasswordModal({
         />
       ) : (
         <TimingMessagePopUp
-          open={showResult}
+          open={showResult && !loading}
           variant="warning"
           message={resultMessage}
           errorKey={null}
