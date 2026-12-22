@@ -34,6 +34,7 @@ type Props = {
     ((opts?: { approve?: boolean; sendBack?: boolean }) => Promise<boolean>) | null
   >;
   isEditing?: boolean;
+  actionLoading?: boolean;
   onDirtyChange?: (dirty: boolean) => void;
   isDirty?: boolean;
   onRequestSave?: () => void;
@@ -3105,7 +3106,7 @@ export default function MoUpdateForm(props: Props) {
         )}
       </div>
 
-      <MoLoadingPopup open={isUpdating} message="กำลังบันทึกข้อมูล..." />
+      <MoLoadingPopup open={isUpdating && !props.actionLoading} message="กำลังบันทึกข้อมูล..." />
 
       <ConfirmCancelDialog
         open={showConfirmCancel}
@@ -3126,7 +3127,7 @@ export default function MoUpdateForm(props: Props) {
         }}
       />
       <InfoModel
-        open={showSuccess}
+        open={showSuccess && !isUpdating && !props.actionLoading}
         onClose={() => {
           setShowSuccess(false);
           if (props.onSaved) props.onSaved();
@@ -3138,7 +3139,7 @@ export default function MoUpdateForm(props: Props) {
         description="ระบบได้ทำการบันทึกข้อมูลของคุณเรียบร้อยแล้ว"
       />
       <InfoModel
-        open={showFail}
+        open={showFail && !isUpdating && !props.actionLoading}
         onClose={async () => {
           setShowFail(false);
           await props.onRefreshData?.();

@@ -608,7 +608,7 @@ export default function MoHome(props: Props) {
           <MoLoadingPopup open={showLoading} />
 
           <InfoModel
-            open={showNotFoundError}
+            open={showNotFoundError && !showLoading}
             onClose={() => {
               setShowNotFoundError(false);
               refreshMainView();

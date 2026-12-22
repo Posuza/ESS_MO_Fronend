@@ -555,7 +555,7 @@ export default function MoReportPage({
 
       {/* Success info dialog */}
       <InfoModel
-        open={showSuccess}
+        open={showSuccess && !showLoading && !pdfLoading}
         onClose={() => {
           setShowSuccess(false);
           onCancel();

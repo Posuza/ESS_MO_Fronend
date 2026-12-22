@@ -2518,7 +2518,7 @@ export default function MoNewForm(props: Props) {
       />
 
       <InfoModel
-        open={showSuccess}
+        open={showSuccess && !isSubmitting}
         onClose={() => {
           setShowSuccess(false);
           if (props.onCancel) props.onCancel();
@@ -2530,7 +2530,7 @@ export default function MoNewForm(props: Props) {
       />
 
       <InfoModel
-        open={showFail}
+        open={showFail && !isSubmitting}
         onClose={() => {
           setShowFail(false);
           if (stayAfterFailure) return;

@@ -111,6 +111,9 @@ export default function MoDetailPage(props: Props) {
   const [pageDataReady, setPageDataReady] = useState(false);
   const [pageMinTimePassed, setPageMinTimePassed] = useState(false);
   const showPageLoading = !(pageDataReady && pageMinTimePassed);
+  const showActionLoading =
+    showPageLoading || isDeleting || isEnteringEdit ||
+    isCancelingEdit || isWorkflowActionLoading;
 
   useEffect(() => {
     const timer = window.setTimeout(
@@ -589,7 +592,7 @@ export default function MoDetailPage(props: Props) {
       <MoLoadingPopup open={isWorkflowActionLoading} message="กำลังบันทึกผลการอนุมัติ..." />
 
       <InfoModel
-        open={showSuccess}
+        open={showSuccess && !showActionLoading}
         onClose={() => {
           setShowSuccess(false);
           clearMoDetailEditState();
@@ -602,7 +605,7 @@ export default function MoDetailPage(props: Props) {
       />
 
       <InfoModel
-        open={showFetchError}
+        open={showFetchError && !showActionLoading}
         onClose={() => {
           setShowFetchError(false);
           clearMoDetailEditState();
@@ -615,7 +618,7 @@ export default function MoDetailPage(props: Props) {
       />
 
       <InfoModel
-        open={showEditLockedWarning}
+        open={showEditLockedWarning && !showActionLoading}
         onClose={() => setShowEditLockedWarning(false)}
         variant="error"
         title="ไม่สามารถดำเนินการได้"
@@ -631,6 +634,7 @@ export default function MoDetailPage(props: Props) {
           onSaved={handleSavedEdit}
           submitRef={submitRef}
           isEditing={isEditing}
+          actionLoading={isWorkflowActionLoading}
           onDirtyChange={setIsDirty}
           isDirty={isDirty}
           // Pass approval state down so MoUpdateForm can include it in save payloads

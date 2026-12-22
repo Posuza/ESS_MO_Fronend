@@ -455,7 +455,7 @@ export default function MoFieldOnlyListPage({
     <>
       <MoLoadingPopup open={showLoading} />
       <InfoModel
-        open={showNotFoundError}
+        open={showNotFoundError && !showLoading}
         onClose={() => setShowNotFoundError(false)}
         variant="error"
         title="ไม่พบรายงาน"

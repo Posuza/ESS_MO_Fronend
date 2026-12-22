@@ -506,7 +506,7 @@ function MoListPageContent({
       <MoLoadingPopup open={showLoading} />
 
       <InfoModel
-        open={showNotFoundError}
+        open={showNotFoundError && !showLoading}
         onClose={() => {
           setShowNotFoundError(false);
           // Re-fetch search results since the data is stale
