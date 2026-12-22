@@ -3,7 +3,7 @@ import { ChevronDown, MapPin } from "lucide-react";
 import { BsFillFileEarmarkPdfFill } from "react-icons/bs";
 import { LuLandmark } from "react-icons/lu";
 import DetailViewer from "../../components/mo/DetailViewer";
-import { MoLoadingPopup } from "../../components/mo/popup";
+import { InfoModel, MoLoadingPopup } from "../../components/mo/popup";
 import type { SectorReport } from "../../services/moReporTransaction.Service";
 import { useStore } from "../../store/store";
 import { getMoWorkflowDisplayStatus } from "../../utils/mo/workflowDisplay";
@@ -48,6 +48,7 @@ export default function MoFieldOnlyDetailPage({
   const currentEmployee = useStore((state) => state.authEmployee);
   const employeeCode = currentEmployee?.employee_code;
   const pdfLoading = useStore((state) => state.isPdfExportLoading);
+  const [pdfErrorMessage, setPdfErrorMessage] = useState("");
   const pdfExportJob = useStore((state) => state.currentPdfExportJob);
   const downloadMoReportPdfExport = useStore(
     (state) => state.downloadMoReportPdfExport,
@@ -161,7 +162,7 @@ export default function MoFieldOnlyDetailPage({
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      alert(`เกิดข้อผิดพลาดในการดาวน์โหลด PDF: ${message}`);
+      setPdfErrorMessage(`เกิดข้อผิดพลาดในการดาวน์โหลด PDF: ${message}`);
     }
   }
 
@@ -173,6 +174,13 @@ export default function MoFieldOnlyDetailPage({
   return (
     <div className={styles["field-detail-page"]}>
       <MoLoadingPopup open={pdfLoading} message="กำลังสร้าง PDF..." />
+      <InfoModel
+        open={!!pdfErrorMessage && !pdfLoading}
+        onClose={() => setPdfErrorMessage("")}
+        variant="error"
+        title="ไม่สามารถดาวน์โหลด PDF ได้"
+        description={pdfErrorMessage}
+      />
 
       <div className={styles["sector-table-wrapper"]}>
         <table className={styles["mo-table"]}>

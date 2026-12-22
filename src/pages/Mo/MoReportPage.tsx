@@ -62,6 +62,7 @@ export default function MoReportPage({
   // Page loading popup — same concept as MoHome
   // Shows until the request finishes and the shared minimum has passed.
   const [showLoading, setShowLoading] = useState(true);
+  const [actionErrorMessage, setActionErrorMessage] = useState("");
   const pageLoadStartRef = useRef(0);
   const pageLoadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const MIN_PAGE_LOAD_MS = MIN_MO_LOADING_MS;
@@ -98,11 +99,11 @@ export default function MoReportPage({
 
   const handleDownload = async () => {
     if (!empCode) {
-      alert("ไม่พบรหัสพนักงานสำหรับสร้าง PDF");
+      setActionErrorMessage("ไม่พบรหัสพนักงานสำหรับสร้าง PDF");
       return;
     }
     if (!selectedSectorId || transactionIds.length < 1) {
-      alert("ไม่มีรายงานให้ดาวน์โหลด PDF");
+      setActionErrorMessage("ไม่มีรายงานให้ดาวน์โหลด PDF");
       return;
     }
 
@@ -124,7 +125,7 @@ export default function MoReportPage({
       });
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      alert(`เกิดข้อผิดพลาดในการดาวน์โหลด PDF: ${message}`);
+      setActionErrorMessage(`เกิดข้อผิดพลาดในการดาวน์โหลด PDF: ${message}`);
     }
   };
 
@@ -452,7 +453,8 @@ export default function MoReportPage({
         setShowSuccess(true);
       })
       .catch((err: unknown) => {
-        alert(`เกิดข้อผิดพลาดในการลบ: ${err}`);
+        const message = err instanceof Error ? err.message : String(err);
+        setActionErrorMessage(`เกิดข้อผิดพลาดในการลบ: ${message}`);
       });
   }
 
@@ -563,6 +565,13 @@ export default function MoReportPage({
         variant="success"
         title={successTitle}
         description={successDescription}
+      />
+      <InfoModel
+        open={!!actionErrorMessage && !showLoading && !pdfLoading}
+        onClose={() => setActionErrorMessage("")}
+        variant="error"
+        title="ไม่สามารถดำเนินการได้"
+        description={actionErrorMessage}
       />
 
       {/* Content — only mount after initial loading is done */}
